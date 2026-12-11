@@ -88,11 +88,13 @@ def _normalize_fractions(text: str) -> str:
         if unicodedata.category(ch) == "No":
             try:
                 val = unicodedata.numeric(ch)
-                frac = Fraction(val).limit_denominator(100)
-                prev = text[i - 1] if i > 0 else ""
-                prefix = " " if prev.isdigit() else ""
-                result.append(f"{prefix}{frac.numerator}/{frac.denominator}")
-                continue
+                if val % 1 != 0:
+                    frac = Fraction(val).limit_denominator(100)
+                    if frac.denominator > 1:
+                        prev = text[i - 1] if i > 0 else ""
+                        prefix = " " if prev.isdigit() else ""
+                        result.append(f"{prefix}{frac.numerator}/{frac.denominator}")
+                        continue
             except (ValueError, TypeError):
                 pass
         result.append(ch)
@@ -154,9 +156,10 @@ def scale_ingredient(ingredient: str, factor: float) -> str:
         leading_ws, q1_str, sep, q2_str, rest = range_match.groups()
         # Avoid treating hyphenated mixed fractions (e.g. 1-1/2) as ranges
         is_hyphenated_mixed = (
-            sep.strip() in _DASH_CHARS
-            and re.match(r"^\d+$", q1_str.strip())
-            and ("/" in q2_str)
+            len(sep) == 1
+            and sep in _DASH_CHARS
+            and bool(re.match(r"^\d+$", q1_str.strip()))
+            and bool(re.match(r"^\d+\s*/\s*\d+$", q2_str.strip()))
         )
         if not is_hyphenated_mixed:
             if rest.lstrip().startswith("%"):
