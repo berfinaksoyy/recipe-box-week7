@@ -1,4 +1,4 @@
-# Week 7 Writeup — Agent Orchestration: The Recipe Box Sprint
+# Week 8 Writeup — Agent Orchestration: The Recipe Box Sprint
 
 **Agents:** Antigravity CLI (`agy`, Gemini 3.8 Flash) in separate terminal windows; Gemini CLI was tried as a fallback when the Antigravity quota ran out.
 **Repository:** https://github.com/berfinaksoyy/recipe-box-week7
@@ -6,7 +6,7 @@
 | Part | Task(s) | Branch / worktree | Result |
 |---|---|---|---|
 | I — concurrent agents | 1 Shopping list, 2 Tag filter | `task-a` → `../recipe-task-a`, `task-b` → `../recipe-task-b` | both merged into `main` ([`289e032`](https://github.com/berfinaksoyy/recipe-box-week7/commit/289e032)) |
-| II — generator–critic | 3 Ingredient scaling | `task-c` → `../recipe-task-c` | 4 critic rounds, 3 generator commits (2 revision rounds) |
+| II — generator–critic | 3 Ingredient scaling | `task-c` → `../recipe-task-c` | 5 critic rounds, 4 generator commits (3 revision rounds), final **APPROVE** |
 
 ---
 
@@ -53,11 +53,13 @@ Both prompts ended with the same rules: *"work only inside this folder; do not s
 | 3 | Critic ("fresh eyes") | **REVISE** — `factor=1e308` overflows to infinity and `int(inf)` crashes the endpoint with **HTTP 500**; tiny factors round to `"0"`; en-dash ranges, `½`, `"1-1/2"` and `"1st batch"` handled wrongly | [critic-round3.md](docs/transcripts/critic-round3.md) |
 | 2 | Generator | **Revision 2:** overflow → 400, small values kept, unicode dashes/fractions, ordinals, tests for each | [`446d313`](https://github.com/berfinaksoyy/recipe-box-week7/commit/446d313), [generator-round2.md](docs/transcripts/generator-round2.md) |
 | 4 | Critic | **REVISE** — the round-2 fix introduced two **regressions**: `"1 - 1 1/2 cups"` no longer scales its upper bound, and superscripts like `²` become `"2/1"` | [critic-round4.md](docs/transcripts/critic-round4.md) |
-| 3 | Generator | Not run — Antigravity returned *"Individual quota reached… resets in 165h"*. Gemini CLI as a fallback hit 401 (bad key paste), then 503, then the free-tier limit (20 requests/day). | [screenshot](docs/evidence/quota-reached.png) |
+| — | Pause (16 Nov) | Not run — Antigravity returned *"Individual quota reached… resets in 165h"*. Gemini CLI as a fallback hit 401 (bad key paste), then 503, then the free-tier limit (20 requests/day). | [screenshot](docs/evidence/quota-reached.png) |
+| 3 | Generator (11 Dec, after the quota reset) | **Revision 3:** range detection fixed so `"1 - 1 1/2 cups"` scales both bounds; only real fractions are normalized, so `²` stays `²`; new tests (33 pass) | [generator-round3.md](docs/transcripts/generator-round3.md) |
+| 5 | Critic | **APPROVE** — all round-4 points fixed and tested, correctness/tests/clarity PASS | [critic-round5.md](docs/transcripts/critic-round5.md) |
 
 **Why there was a round 3 after an approval:** the round-2 critic approved after only checking its own earlier list. A second critic with an adversarial prompt ("trace by hand with extreme and unusual inputs") immediately found a server crash that every existing test missed. One approval from one critic was not enough evidence.
 
-**Final state:** 2 revision rounds completed and evidenced; the last verdict is **REVISE** with 2 open items (mixed-number upper bound in ranges, superscript normalization). These are documented as known limitations instead of being hidden. The loop was capped at 5 critic rounds so it could not run forever.
+**Final state:** 3 revision rounds; the critic signed off in round 5 (**VERDICT: APPROVE**). The loop paused on 16 Nov when the Antigravity quota ran out and resumed on 11 Dec after the reset. By then Antigravity had updated, so generator round 3 and critic round 5 ran on Gemini 4 Hydrogen instead of Gemini 3.8 Flash. The loop was capped at 5 critic rounds and ended exactly at that cap. 33 tests pass.
 
 ## 3. Autonomy levels and supervision
 
