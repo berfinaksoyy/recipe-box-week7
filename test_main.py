@@ -407,6 +407,12 @@ def test_scale_ingredient_mixed_fraction_and_units():
     assert scale_ingredient("1½ cups flour", 2) == "3 cups flour"
     assert scale_ingredient("1⁄2 tsp salt", 2) == "1 tsp salt"
     assert scale_ingredient("1st batch of dough", 2) == "1st batch of dough"
+    assert scale_ingredient("1 - 1 1/2 cups flour", 2) == "2 - 3 cups flour"
+    assert scale_ingredient("1–1 1/2 cups flour", 2) == "2–3 cups flour"
+    assert scale_ingredient("1 - 3/4 cup", 2) == "2 - 1.5 cup"
+    assert scale_ingredient("½ - 1 tsp salt", 2) == "1 - 2 tsp salt"
+    assert scale_ingredient("100 g flour²", 2) == "200 g flour²"
+    assert scale_ingredient("1 pinch salt¹", 2) == "2 pinch salt¹"
 
 
 def test_scale_recipe_large_factor_overflow():
@@ -507,5 +513,61 @@ def test_scale_recipe_ordinals_unchanged():
         "2nd layer of cheese",
         "3rd topping",
         "4th step",
+    ]
+
+
+def test_scale_recipe_ranges_with_mixed_and_vulgar_fractions():
+    post_res = client.post(
+        "/recipes",
+        json={
+            "title": "Pastry",
+            "ingredients": [
+                "1 - 1 1/2 cups flour",
+                "1–1 1/2 cups flour",
+                "2 - 2 1/2 tsp sugar",
+                "1 - 3/4 cup stock",
+                "1 to 2 1/2 cups milk",
+                "½ - 1 tsp salt",
+                "1–1½ cups oats",
+            ],
+        },
+    )
+    rid = post_res.json()["id"]
+
+    res = client.get(f"/recipes/{rid}/scaled?factor=2")
+    assert res.status_code == 200
+    assert res.json()["ingredients"] == [
+        "2 - 3 cups flour",
+        "2–3 cups flour",
+        "4 - 5 tsp sugar",
+        "2 - 1.5 cup stock",
+        "2 to 5 cups milk",
+        "1 - 2 tsp salt",
+        "2–3 cups oats",
+    ]
+
+
+def test_scale_recipe_non_fraction_unicode_numerals_preserved():
+    post_res = client.post(
+        "/recipes",
+        json={
+            "title": "Annotated Dish",
+            "ingredients": [
+                "100 g flour²",
+                "1 pinch salt¹",
+                "2 tbsp oil³",
+                "salt² to taste",
+            ],
+        },
+    )
+    rid = post_res.json()["id"]
+
+    res = client.get(f"/recipes/{rid}/scaled?factor=2")
+    assert res.status_code == 200
+    assert res.json()["ingredients"] == [
+        "200 g flour²",
+        "2 pinch salt¹",
+        "4 tbsp oil³",
+        "salt² to taste",
     ]
 
